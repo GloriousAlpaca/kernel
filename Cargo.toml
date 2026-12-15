@@ -230,6 +230,9 @@ virtio-rng = ["virtio"]
 ## Enables the virtio-vsock driver.
 virtio-vsock = ["virtio"]
 
+## Enables the virtio-gpu driver
+virtio-gpu = ["virtio"]
+
 ## Enable preemptive scheduling
 preemptive = []
 

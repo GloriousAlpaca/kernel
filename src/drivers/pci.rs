@@ -7,6 +7,7 @@ use core::fmt;
 	feature = "virtio-fs",
 	feature = "virtio-vsock",
 	feature = "virtio-rng",
+	feature = "virtio-gpu",
 ))]
 use hermit_sync::InterruptTicketMutex;
 use hermit_sync::without_interrupts;
@@ -23,6 +24,8 @@ use crate::drivers::Driver;
 use crate::drivers::InterruptHandlerMap;
 #[cfg(feature = "virtio-fs")]
 use crate::drivers::fs::VirtioFsDriver;
+#[cfg(feature = "virtio-gpu")]
+use crate::drivers::gpu::VirtioGpuDriver;
 #[cfg(feature = "rtl8139")]
 use crate::drivers::net::rtl8139::{self, RTL8139Driver};
 #[cfg(all(not(feature = "rtl8139"), feature = "virtio-net"))]
@@ -364,6 +367,8 @@ pub(crate) fn print_information() {
 pub(crate) enum PciDriver {
 	#[cfg(feature = "virtio-fs")]
 	VirtioFs(InterruptTicketMutex<VirtioFsDriver>),
+	#[cfg(feature = "virtio-gpu")]
+	VirtioGpu(InterruptTicketMutex<VirtioGpuDriver>),
 	#[cfg(feature = "virtio-rng")]
 	VirtioRng(InterruptTicketMutex<VirtioRngDriver>),
 	#[cfg(feature = "virtio-vsock")]
@@ -393,6 +398,15 @@ impl PciDriver {
 	fn get_filesystem_driver(&self) -> Option<&InterruptTicketMutex<VirtioFsDriver>> {
 		match self {
 			Self::VirtioFs(drv) => Some(drv),
+			#[allow(unreachable_patterns)]
+			_ => None,
+		}
+	}
+
+	#[cfg(feature = "virtio-gpu")]
+	fn get_gpu_driver(&self) -> Option<&InterruptTicketMutex<VirtioGpuDriver>> {
+		match self {
+			Self::VirtioGpu(drv) => Some(drv),
 			#[allow(unreachable_patterns)]
 			_ => None,
 		}
@@ -433,6 +447,14 @@ pub(crate) fn get_filesystem_driver() -> Option<&'static InterruptTicketMutex<Vi
 		.find_map(|drv| drv.get_filesystem_driver())
 }
 
+#[cfg(feature = "virtio-gpu")]
+pub(crate) fn get_gpu_driver() -> Option<&'static InterruptTicketMutex<VirtioGpuDriver>> {
+	PCI_DRIVERS
+		.get()?
+		.iter()
+		.find_map(|drv| drv.get_gpu_driver())
+}
+
 #[cfg_attr(
 	not(any(feature = "virtio", feature = "rtl8139")),
 	expect(unused_variables)
@@ -461,6 +483,10 @@ pub(crate) fn init(handlers: &mut InterruptHandlerMap) {
 				#[cfg(feature = "virtio-fs")]
 				Ok(VirtioDriver::Fs(drv)) => {
 					register_driver(PciDriver::VirtioFs(InterruptTicketMutex::new(*drv)));
+				}
+				#[cfg(feature = "virtio-gpu")]
+				Ok(VirtioDriver::Gpu(drv)) => {
+					register_driver(PciDriver::VirtioGpu(InterruptTicketMutex::new(*drv)));
 				}
 				#[cfg(feature = "virtio-rng")]
 				Ok(VirtioDriver::Rng(drv)) => {

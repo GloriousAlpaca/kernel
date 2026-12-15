@@ -4,6 +4,8 @@
 pub mod console;
 #[cfg(feature = "virtio-fs")]
 pub mod fs;
+#[cfg(feature = "virtio-gpu")]
+pub mod gpu;
 #[cfg(not(feature = "pci"))]
 pub mod mmio;
 #[cfg(feature = "net")]

@@ -26,6 +26,8 @@ use crate::drivers::console::VirtioConsoleDriver;
 use crate::drivers::error::DriverError;
 #[cfg(feature = "virtio-fs")]
 use crate::drivers::fs::VirtioFsDriver;
+#[cfg(feature = "virtio-gpu")]
+use crate::drivers::gpu::VirtioGpuDriver;
 #[cfg(all(
 	not(all(target_arch = "riscv64", feature = "gem-net", not(feature = "pci"))),
 	not(feature = "rtl8139"),
@@ -144,6 +146,11 @@ impl CapCfg for virtio::console::Config {
 }
 
 impl CapCfg for virtio::fs::Config {
+	const TYPE: CapCfgType = CapCfgType::Device;
+}
+
+#[cfg(feature = "virtio-gpu")]
+impl CapCfg for crate::drivers::gpu::Config {
 	const TYPE: CapCfgType = CapCfgType::Device;
 }
 
@@ -788,6 +795,17 @@ pub(crate) fn init_device(
 				}
 			}
 		}
+		#[cfg(feature = "virtio-gpu")]
+		virtio::Id::Gpu => match init::<VirtioGpuDriver>(device, handlers) {
+			Ok(virt_gpu_drv) => {
+				info!("Virtio GPU driver initialized.");
+				Ok(VirtioDriver::Gpu(alloc::boxed::Box::new(virt_gpu_drv)))
+			}
+			Err(virtio_error) => {
+				error!("Virtio GPU driver could not be initialized with device: {device_id:x}");
+				Err(DriverError::InitVirtioDevFail(virtio_error))
+			}
+		},
 		#[cfg(all(
 			not(all(target_arch = "riscv64", feature = "gem-net", not(feature = "pci"))),
 			not(feature = "rtl8139"),
@@ -855,6 +873,8 @@ pub(crate) enum VirtioDriver {
 	Console(alloc::boxed::Box<VirtioConsoleDriver>),
 	#[cfg(feature = "virtio-fs")]
 	Fs(alloc::boxed::Box<VirtioFsDriver>),
+	#[cfg(feature = "virtio-gpu")]
+	Gpu(alloc::boxed::Box<VirtioGpuDriver>),
 	#[cfg(all(
 		not(all(target_arch = "riscv64", feature = "gem-net", not(feature = "pci"))),
 		not(feature = "rtl8139"),

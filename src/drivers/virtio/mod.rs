@@ -6,6 +6,7 @@
 	not(any(
 		feature = "virtio-console",
 		feature = "virtio-fs",
+		feature = "virtio-gpu",
 		feature = "virtio-net",
 		feature = "virtio-vsock"
 	)),
@@ -33,6 +34,7 @@ impl VirtioIdExt for virtio::Id {
 			Self::Net => "virtio-net",
 			Self::Console => "virtio-console",
 			Self::Fs => "virtio-fs",
+			Self::Gpu => "virtio-gpu",
 			Self::Vsock => "virtio-vsock",
 			_ => return None,
 		};
@@ -258,6 +260,7 @@ where
 		all(
 			not(any(
 				feature = "virtio-fs",
+				feature = "virtio-gpu",
 				feature = "virtio-net",
 				feature = "virtio-vsock",
 			)),
@@ -275,6 +278,8 @@ pub mod error {
 	pub use crate::drivers::console::error::VirtioConsoleError;
 	#[cfg(feature = "virtio-fs")]
 	pub use crate::drivers::fs::error::VirtioFsInitError;
+	#[cfg(feature = "virtio-gpu")]
+	pub use crate::drivers::gpu::error::VirtioGpuInitError;
 	#[cfg(all(
 		not(all(target_arch = "riscv64", feature = "gem-net", not(feature = "pci"))),
 		not(feature = "rtl8139"),
@@ -329,6 +334,10 @@ pub mod error {
 		#[cfg(feature = "virtio-fs")]
 		#[error(transparent)]
 		FsDriver(#[from] VirtioFsInitError),
+
+		#[cfg(feature = "virtio-gpu")]
+		#[error(transparent)]
+		GpuDriver(#[from] VirtioGpuInitError),
 
 		#[cfg(feature = "virtio-vsock")]
 		#[error(transparent)]
